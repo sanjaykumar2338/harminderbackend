@@ -56,8 +56,8 @@ export class DiscoveryService {
       newJobCount += 1;
       if (enqueue) {
         const queueResult = await this.queueService.enqueueJob(userId, createdJob, settings);
-        if (queueResult.enqueued) queuedCount += 1;
-        else filteredCount += 1;
+        if (queueResult.queueItem.status === 'queued') queuedCount += 1;
+        else if (queueResult.queueItem.status === 'skipped') filteredCount += 1;
       }
     }
 

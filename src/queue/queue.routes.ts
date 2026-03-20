@@ -10,6 +10,7 @@ export const createQueueRouter = (services: AppServices, requireAuth: RequestHan
 
   router.get('/', requireAuth, controller.listQueue);
   router.get('/summary', requireAuth, controller.getSummary);
+  router.post('/refresh', requireAuth, controller.refreshQueue);
   router.post('/prioritize', requireAuth, controller.prioritizeQueue);
   router.post('/sync-application', requireAuth, controller.syncApplication);
   router.patch('/:queueItemId', requireAuth, controller.updateQueueItemStatus);

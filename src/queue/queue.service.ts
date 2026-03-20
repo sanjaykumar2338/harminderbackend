@@ -18,6 +18,16 @@ interface QueuePrioritizeOptions {
 
 type QueueUpdateMode = 'discover' | 'reprioritize' | 'status_sync';
 
+interface QueueRefreshStats {
+  scannedJobs: number;
+  seededQueueItems: number;
+  eligibleNewCount: number;
+  promotedCount: number;
+  duplicateBlockedCount: number;
+  skippedCount: number;
+  preservedCount: number;
+}
+
 interface SyncApplicationInput {
   jobId?: string;
   sourceJobId?: string;
@@ -34,6 +44,7 @@ interface SyncApplicationInput {
 }
 
 const TERMINAL_QUEUE_STATUSES: QueueStatus[] = ['applied', 'failed'];
+const LOCKED_QUEUE_STATUSES: QueueStatus[] = ['queued', 'skipped', 'applied', 'failed'];
 
 const buildStatusRank = (status: QueueStatus) => {
   const rank: Record<QueueStatus, number> = {
@@ -136,7 +147,7 @@ export class QueueService {
 
     if (mode === 'discover') {
       if (currentStatus === 'queued') return 'queued';
-      if (currentStatus === 'skipped') return 'new';
+      if (currentStatus === 'skipped') return 'skipped';
       return currentStatus === 'new' ? 'new' : 'new';
     }
 
@@ -193,7 +204,7 @@ export class QueueService {
 
     return {
       counts,
-      nextItem: items.find((item) => item.status === 'new') || items.find((item) => item.status === 'queued') || null,
+      nextItem: items.find((item) => item.status === 'queued') || items.find((item) => item.status === 'new') || null,
       total: items.length
     };
   }
@@ -237,6 +248,98 @@ export class QueueService {
     return {
       items: await this.listQueue(userId, { limit: 1000 }),
       summary: await this.getSummary(userId)
+    };
+  }
+
+  async refreshQueueForUser(userId: string, settings?: UserSettings) {
+    const activeSettings = settings || (await this.settingsService.getSettings(userId));
+    const [jobs, existingQueueItems] = await Promise.all([
+      this.jobs.listByUserId(userId, 1000),
+      this.queue.listByUserId(userId)
+    ]);
+
+    const queueByJobId = new Map(existingQueueItems.map((item) => [item.jobId, item]));
+    const queueItems = [...existingQueueItems];
+    const stats: QueueRefreshStats = {
+      scannedJobs: jobs.length,
+      seededQueueItems: 0,
+      eligibleNewCount: 0,
+      promotedCount: 0,
+      duplicateBlockedCount: 0,
+      skippedCount: 0,
+      preservedCount: 0
+    };
+
+    for (const job of jobs) {
+      if (queueByJobId.has(job.id)) continue;
+      const seededItem = await this.persistQueueSnapshot(userId, job, activeSettings, null, 'discover', undefined, undefined);
+      queueByJobId.set(job.id, seededItem);
+      queueItems.push(seededItem);
+      stats.seededQueueItems += 1;
+    }
+
+    const jobsById = new Map(jobs.map((job) => [job.id, job]));
+    const lockedByDuplicateKey = new Map<string, QueueItem>();
+    sortQueueItems(queueItems).forEach((item) => {
+      if (!LOCKED_QUEUE_STATUSES.includes(item.status)) return;
+      if (!item.duplicateKey || lockedByDuplicateKey.has(item.duplicateKey)) return;
+      lockedByDuplicateKey.set(item.duplicateKey, item);
+    });
+
+    const candidates = sortQueueItems(queueItems).filter((item) => item.status === 'new');
+    stats.eligibleNewCount = candidates.length;
+
+    for (const item of candidates) {
+      const job = jobsById.get(item.jobId);
+      if (!job) continue;
+
+      const lockedDuplicate = item.duplicateKey ? lockedByDuplicateKey.get(item.duplicateKey) : null;
+      if (lockedDuplicate && lockedDuplicate.id !== item.id) {
+        const skippedItem = await this.persistQueueSnapshot(
+          userId,
+          job,
+          activeSettings,
+          item,
+          'reprioritize',
+          'skipped',
+          `duplicate_of:${lockedDuplicate.id}`
+        );
+        lockedByDuplicateKey.set(skippedItem.duplicateKey, lockedDuplicate);
+        stats.duplicateBlockedCount += 1;
+        stats.skippedCount += 1;
+        continue;
+      }
+
+      const priority = calculateQueuePriority(job, activeSettings);
+      const requestedStatus: QueueStatus = priority.filteredReason ? 'skipped' : 'queued';
+      const nextNotes = priority.filteredReason ? priority.filteredReason : null;
+      const refreshedItem = await this.persistQueueSnapshot(
+        userId,
+        job,
+        activeSettings,
+        item,
+        'reprioritize',
+        requestedStatus,
+        nextNotes
+      );
+
+      if (refreshedItem.status === 'queued') {
+        stats.promotedCount += 1;
+      } else if (refreshedItem.status === 'skipped') {
+        stats.skippedCount += 1;
+      }
+
+      if (refreshedItem.duplicateKey) {
+        lockedByDuplicateKey.set(refreshedItem.duplicateKey, refreshedItem);
+      }
+    }
+
+    stats.preservedCount = queueItems.length - candidates.length;
+
+    return {
+      items: await this.listQueue(userId, { limit: 1000 }),
+      summary: await this.getSummary(userId),
+      refresh: stats
     };
   }
 

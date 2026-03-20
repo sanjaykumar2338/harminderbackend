@@ -76,6 +76,7 @@ Development data is written to `backend/data/dev-db.json`.
 
 - `GET /queue`
 - `GET /queue/summary`
+- `POST /queue/refresh`
 - `PATCH /queue/:id`
 - `POST /queue/prioritize`
 - `POST /queue/sync-application`
@@ -157,6 +158,8 @@ Priority scoring is deterministic and non-AI in Milestone 1:
 - Workplace preference compatibility adds weight
 - Disabled platforms and blocked companies are filtered out
 - Already terminal items (`applied`, `failed`) are preserved and not re-promoted
+
+`POST /queue/refresh` promotes eligible `new` jobs into `queued` for that user while preserving already queued/processed items and duplicate protections.
 
 `POST /queue/prioritize` recomputes scores without introducing AI scoring or scheduler logic.
 

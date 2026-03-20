@@ -14,6 +14,11 @@ export const createQueueController = (queueService: QueueService) => ({
     res.json(summary);
   }),
 
+  refreshQueue: asyncHandler(async (req, res) => {
+    const result = await queueService.refreshQueueForUser(req.auth!.sub);
+    res.json(result);
+  }),
+
   updateQueueItemStatus: asyncHandler(async (req, res) => {
     const payload = queueStatusUpdateSchema.parse(req.body);
     const result = await queueService.updateQueueItemStatus(
