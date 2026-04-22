@@ -1,7 +1,16 @@
 export type SupportedPlatform = 'linkedin' | 'indeed' | 'greenhouse' | 'lever';
 
-export type QueueStatus = 'new' | 'queued' | 'skipped' | 'applied' | 'failed';
+export type QueueStatus = 'new' | 'queued' | 'pending' | 'applied' | 'failed' | 'interview' | 'skipped';
 export type PriorityTier = 'high' | 'medium' | 'low';
+export type AutomationSessionStatus =
+  | 'running'
+  | 'pause_requested'
+  | 'stop_requested'
+  | 'paused'
+  | 'completed'
+  | 'stopped'
+  | 'error';
+export type AutomationTriggerSource = 'extension' | 'backend';
 
 export interface UserRecord {
   id: string;
@@ -31,6 +40,9 @@ export interface UserProfile {
 export interface DiscoveryPreferences {
   keywords: string[];
   locations: string[];
+  employmentTypes: string[];
+  experienceLevels: string[];
+  skipKeywords: string[];
   remoteOnly: boolean;
   easyApplyOnly: boolean;
 }
@@ -53,6 +65,20 @@ export interface AutoApplyPreferences {
   enabled: boolean;
   requireManualReview: boolean;
   mode: 'placeholder' | 'manual_review';
+  dailyApplicationLimitMin: number | null;
+  dailyApplicationLimitMax: number | null;
+  dailyApplicationLimitOverrideMin: number | null;
+  dailyApplicationLimitOverrideMax: number | null;
+  currentDayApplicationTarget: number | null;
+  currentDayApplicationTargetDate: string | null;
+  interJobDelayMinSec: number | null;
+  interJobDelayMaxSec: number | null;
+  stepDelayMinMs: number | null;
+  stepDelayMaxMs: number | null;
+  longPauseFrequencyMinJobs: number | null;
+  longPauseFrequencyMaxJobs: number | null;
+  longPauseMinSec: number | null;
+  longPauseMaxSec: number | null;
 }
 
 export interface SchedulerPreferences {
@@ -70,6 +96,8 @@ export interface ApplyLimitsPreferences {
 export interface ScoringRules {
   keywordWeight: number;
   locationWeight: number;
+  experienceWeight: number;
+  employmentTypeWeight: number;
   workplaceWeight: number;
   easyApplyWeight: number;
   recencyWeight: number;
@@ -150,8 +178,15 @@ export interface QueueItem {
   priorityScore: number;
   priorityTier: PriorityTier;
   duplicateKey: string;
+  duplicateKeys: string[];
   matchedSignals: string[];
   notes: string | null;
+  retryCount: number;
+  retryLimit: number;
+  attemptCount: number;
+  lastAttemptAt: string | null;
+  lastFailureAt: string | null;
+  lastError: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -167,6 +202,33 @@ export interface DiscoveryRunRecord {
   queuedCount: number;
   filteredCount: number;
   createdAt: string;
+}
+
+export interface AutomationSessionRecord {
+  id: string;
+  userId: string;
+  status: AutomationSessionStatus;
+  triggerSource: AutomationTriggerSource;
+  currentQueueItemId: string | null;
+  lastQueueItemId: string | null;
+  lastProcessedQueueItemId: string | null;
+  maxApplications: number | null;
+  processedCount: number;
+  appliedCount: number;
+  failedCount: number;
+  skippedCount: number;
+  interviewCount: number;
+  lastResultStatus: QueueStatus | null;
+  lastMessage: string | null;
+  lastError: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  pausedAt: string | null;
+  stoppedAt: string | null;
+  completedAt: string | null;
+  stopReason: string | null;
+  lastHeartbeatAt: string | null;
+  updatedAt: string;
 }
 
 export interface LinkedInJobCandidate {
@@ -193,4 +255,5 @@ export interface AppDatabase {
   jobs: JobRecord[];
   queueItems: QueueItem[];
   discoveryRuns: DiscoveryRunRecord[];
+  automationSessions: AutomationSessionRecord[];
 }

@@ -1,6 +1,49 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+type PlainObject = Record<string, unknown>;
+
+const isPlainObject = (value: unknown): value is PlainObject => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
+
+const normalizeStoredValue = <T>(value: unknown, defaults: T): { value: T; changed: boolean } => {
+  if (Array.isArray(defaults)) {
+    if (Array.isArray(value)) {
+      return { value: value as T, changed: false };
+    }
+    return { value: structuredClone(defaults), changed: true };
+  }
+
+  if (isPlainObject(defaults)) {
+    if (!isPlainObject(value)) {
+      return { value: structuredClone(defaults), changed: true };
+    }
+
+    const source = value as PlainObject;
+    const result: PlainObject = { ...source };
+    let changed = false;
+
+    Object.entries(defaults).forEach(([key, defaultValue]) => {
+      const normalizedEntry = normalizeStoredValue(source[key], defaultValue);
+      if (!(key in source) || normalizedEntry.changed) {
+        changed = true;
+      }
+      result[key] = normalizedEntry.value;
+    });
+
+    return { value: result as T, changed };
+  }
+
+  if (value === undefined) {
+    return { value: defaults, changed: true };
+  }
+
+  return { value: value as T, changed: false };
+};
+
 export class JsonFileStore<T> {
   private cache: T | null = null;
   private queue: Promise<void> = Promise.resolve();
@@ -35,7 +78,13 @@ export class JsonFileStore<T> {
 
     try {
       const raw = await fs.readFile(this.filePath, 'utf8');
-      this.cache = JSON.parse(raw) as T;
+      const parsed = JSON.parse(raw) as unknown;
+      const normalized = normalizeStoredValue(parsed, this.createDefaultValue());
+      if (normalized.changed) {
+        await this.persist(normalized.value);
+        return this.cache as T;
+      }
+      this.cache = normalized.value;
       return this.cache;
     } catch (error) {
       const typed = error as NodeJS.ErrnoException;

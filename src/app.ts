@@ -8,6 +8,7 @@ import { createSettingsRouter } from './settings/settings.routes';
 import { createJobsRouter } from './jobs/jobs.routes';
 import { createQueueRouter } from './queue/queue.routes';
 import { createDiscoveryRouter } from './discovery/discovery.routes';
+import { createAutomationRouter } from './automation/automation.routes';
 import { createRequireAuth } from './middleware/auth';
 import { notFoundHandler } from './middleware/not-found';
 import { errorHandler } from './middleware/error-handler';
@@ -46,12 +47,14 @@ export const createApp = (context: AppContext) => {
   app.use('/settings', createSettingsRouter(context.services, requireAuth));
   app.use('/jobs', createJobsRouter(context.services, requireAuth));
   app.use('/queue', createQueueRouter(context.services, requireAuth));
+  app.use('/automation', createAutomationRouter(context.services, requireAuth));
   app.use('/api/auth', createAuthRouter(context.services, requireAuth));
   app.use('/api/profile', createUsersRouter(context.services, requireAuth));
   app.use('/api/users/profile', createUsersRouter(context.services, requireAuth));
   app.use('/api/settings', createSettingsRouter(context.services, requireAuth));
   app.use('/api/jobs', createJobsRouter(context.services, requireAuth));
   app.use('/api/queue', createQueueRouter(context.services, requireAuth));
+  app.use('/api/automation', createAutomationRouter(context.services, requireAuth));
   app.use('/api/discovery', createDiscoveryRouter(context.services, requireAuth));
 
   app.use(notFoundHandler);

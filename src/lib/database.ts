@@ -6,5 +6,6 @@ export const createEmptyDatabase = (): AppDatabase => ({
   settings: [],
   jobs: [],
   queueItems: [],
-  discoveryRuns: []
+  discoveryRuns: [],
+  automationSessions: []
 });

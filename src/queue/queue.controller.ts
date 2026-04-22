@@ -1,8 +1,9 @@
 import type { QueueService } from './queue.service';
+import type { AutomationService } from '../automation/automation.service';
 import { asyncHandler } from '../lib/http';
 import { queuePrioritizeSchema, queueQuerySchema, queueStatusUpdateSchema, syncApplicationSchema } from './queue.schemas';
 
-export const createQueueController = (queueService: QueueService) => ({
+export const createQueueController = (queueService: QueueService, automationService: AutomationService) => ({
   listQueue: asyncHandler(async (req, res) => {
     const query = queueQuerySchema.parse(req.query);
     const items = await queueService.listQueue(req.auth!.sub, query);
@@ -39,6 +40,13 @@ export const createQueueController = (queueService: QueueService) => ({
   syncApplication: asyncHandler(async (req, res) => {
     const payload = syncApplicationSchema.parse(req.body);
     const result = await queueService.syncApplication(req.auth!.sub, payload);
-    res.json(result);
+    const session =
+      payload.sessionId && result?.queueItem
+        ? await automationService.recordQueueSync(req.auth!.sub, payload.sessionId, result.queueItem, payload.status)
+        : null;
+    res.json({
+      ...result,
+      session
+    });
   })
 });

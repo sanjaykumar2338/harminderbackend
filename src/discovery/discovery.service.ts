@@ -2,7 +2,7 @@ import type { LinkedInJobCandidate } from '../types/domain';
 import { createId } from '../lib/ids';
 import type { DiscoveryRunRepository, JobRepository } from '../lib/repositories';
 import { nowIso } from '../lib/time';
-import { createLinkedInJobRecord, mergeLinkedInJobRecord } from '../jobs/job-normalization';
+import { buildLinkedInDuplicateAliases, createLinkedInJobRecord, mergeLinkedInJobRecord } from '../jobs/job-normalization';
 import type { QueueService } from '../queue/queue.service';
 import type { SettingsService } from '../settings/settings.service';
 import { LinkedInDiscoveryAdapter } from './linkedin-discovery.adapter';
@@ -39,7 +39,14 @@ export class DiscoveryService {
         platform: normalizedJob.platform,
         sourceJobId: normalizedJob.sourceJobId,
         sourceUrl: normalizedJob.sourceUrl,
-        dedupeKey: normalizedJob.dedupeKey
+        dedupeKey: normalizedJob.dedupeKey,
+        dedupeKeys: buildLinkedInDuplicateAliases({
+          sourceJobId: normalizedJob.sourceJobId,
+          sourceUrl: normalizedJob.sourceUrl,
+          title: normalizedJob.title,
+          company: normalizedJob.company,
+          location: normalizedJob.location
+        })
       });
 
       if (existing) {

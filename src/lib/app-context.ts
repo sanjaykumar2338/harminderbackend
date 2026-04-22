@@ -10,6 +10,7 @@ import { SettingsService } from '../settings/settings.service';
 import { JobsService } from '../jobs/jobs.service';
 import { QueueService } from '../queue/queue.service';
 import { DiscoveryService } from '../discovery/discovery.service';
+import { AutomationService } from '../automation/automation.service';
 
 export interface AppServices {
   auth: AuthService;
@@ -18,6 +19,7 @@ export interface AppServices {
   jobs: JobsService;
   queue: QueueService;
   discovery: DiscoveryService;
+  automation: AutomationService;
 }
 
 export interface AppContext {
@@ -33,9 +35,10 @@ export const createAppContext = (config: AppConfig): AppContext => {
 
   const users = new UsersService(repositories.users, repositories.profiles);
   const settings = new SettingsService(repositories.users, repositories.settings);
-  const queue = new QueueService(repositories.jobs, repositories.queue, settings);
+  const queue = new QueueService(repositories.jobs, repositories.queue, repositories.profiles, settings);
   const jobs = new JobsService(repositories.jobs, repositories.queue);
   const discovery = new DiscoveryService(repositories.jobs, repositories.discoveryRuns, settings, queue);
+  const automation = new AutomationService(repositories.automationSessions, repositories.queue, settings, queue);
   const auth = new AuthService(config, repositories.users, repositories.profiles, repositories.settings);
 
   return {
@@ -48,7 +51,8 @@ export const createAppContext = (config: AppConfig): AppContext => {
       settings,
       jobs,
       queue,
-      discovery
+      discovery,
+      automation
     }
   };
 };

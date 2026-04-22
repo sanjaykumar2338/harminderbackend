@@ -1,4 +1,5 @@
 import type {
+  AutomationSessionRecord,
   DiscoveryRunRecord,
   JobRecord,
   QueueItem,
@@ -29,6 +30,7 @@ export interface JobLookup {
   sourceJobId?: string | null;
   sourceUrl?: string | null;
   dedupeKey?: string | null;
+  dedupeKeys?: string[];
 }
 
 export interface JobRepository {
@@ -52,6 +54,14 @@ export interface DiscoveryRunRepository {
   create(run: DiscoveryRunRecord): Promise<DiscoveryRunRecord>;
 }
 
+export interface AutomationSessionRepository {
+  listByUserId(userId: string, limit?: number): Promise<AutomationSessionRecord[]>;
+  getById(userId: string, sessionId: string): Promise<AutomationSessionRecord | null>;
+  getActiveByUserId(userId: string): Promise<AutomationSessionRecord | null>;
+  create(session: AutomationSessionRecord): Promise<AutomationSessionRecord>;
+  update(session: AutomationSessionRecord): Promise<AutomationSessionRecord>;
+}
+
 export interface AppRepositories {
   users: UserRepository;
   profiles: ProfileRepository;
@@ -59,4 +69,5 @@ export interface AppRepositories {
   jobs: JobRepository;
   queue: QueueRepository;
   discoveryRuns: DiscoveryRunRepository;
+  automationSessions: AutomationSessionRepository;
 }

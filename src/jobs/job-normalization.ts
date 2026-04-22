@@ -3,7 +3,7 @@ import { createId } from '../lib/ids';
 import { normalizeText } from '../lib/normalize';
 import { nowIso } from '../lib/time';
 
-const extractLinkedInJobId = (value: string | null | undefined) => {
+export const extractLinkedInJobId = (value: string | null | undefined) => {
   const raw = (value || '').trim();
   if (!raw) return null;
   const directMatch = raw.match(/(\d{5,})/);
@@ -25,24 +25,54 @@ export const normalizeLinkedInJobUrl = (value: string | null | undefined, source
   return raw || 'https://www.linkedin.com/jobs/';
 };
 
-export const buildLinkedInDedupeKey = (candidate: {
+const buildFallbackDuplicateAlias = (candidate: {
+  title: string;
+  company: string;
+  location?: string | null;
+}) => {
+  const title = normalizeText(candidate.title);
+  const company = normalizeText(candidate.company);
+  const location = normalizeText(candidate.location || '');
+  return `linkedin:${title}|${company}|${location}`;
+};
+
+export const buildLinkedInDuplicateAliases = (candidate: {
   sourceJobId?: string | null;
   sourceUrl?: string | null;
   title: string;
   company: string;
   location?: string | null;
 }) => {
+  const aliases: string[] = [];
+  const seen = new Set<string>();
+  const append = (value: string | null | undefined) => {
+    const key = (value || '').trim();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    aliases.push(key);
+  };
+
   const sourceJobId = extractLinkedInJobId(candidate.sourceJobId || candidate.sourceUrl || '');
-  if (sourceJobId) return `linkedin:${sourceJobId}`;
-  const normalizedUrl = normalizeLinkedInJobUrl(candidate.sourceUrl, null);
-  if (normalizedUrl && normalizedUrl !== 'https://www.linkedin.com/jobs/') {
-    return `linkedin:${normalizeText(normalizedUrl)}`;
+  if (sourceJobId) {
+    append(`linkedin:${sourceJobId}`);
   }
-  const title = normalizeText(candidate.title);
-  const company = normalizeText(candidate.company);
-  const location = normalizeText(candidate.location || '');
-  return `linkedin:${title}|${company}|${location}`;
+
+  const normalizedUrl = normalizeLinkedInJobUrl(candidate.sourceUrl, sourceJobId);
+  if (normalizedUrl && normalizedUrl !== 'https://www.linkedin.com/jobs/') {
+    append(`linkedin:${normalizeText(normalizedUrl)}`);
+  }
+
+  append(buildFallbackDuplicateAlias(candidate));
+  return aliases;
 };
+
+export const buildLinkedInDedupeKey = (candidate: {
+  sourceJobId?: string | null;
+  sourceUrl?: string | null;
+  title: string;
+  company: string;
+  location?: string | null;
+}) => buildLinkedInDuplicateAliases(candidate)[0] || buildFallbackDuplicateAlias(candidate);
 
 export const createLinkedInJobRecord = (userId: string, candidate: LinkedInJobCandidate): JobRecord => {
   const discoveredAt = resolveDiscoveryTimestamp(candidate.discoveredAt);

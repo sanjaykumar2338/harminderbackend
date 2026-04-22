@@ -6,7 +6,7 @@ import { createQueueController } from './queue.controller';
 
 export const createQueueRouter = (services: AppServices, requireAuth: RequestHandler) => {
   const router = Router();
-  const controller = createQueueController(services.queue);
+  const controller = createQueueController(services.queue, services.automation);
 
   router.get('/', requireAuth, controller.listQueue);
   router.get('/summary', requireAuth, controller.getSummary);

@@ -18,13 +18,28 @@ export const settingsUpdateSchema = z.object({
     .object({
       enabled: z.boolean().optional(),
       requireManualReview: z.boolean().optional(),
-      mode: z.enum(['placeholder', 'manual_review']).optional()
+      mode: z.enum(['placeholder', 'manual_review']).optional(),
+      dailyApplicationLimitMin: z.number().int().min(1).max(500).nullable().optional(),
+      dailyApplicationLimitMax: z.number().int().min(1).max(500).nullable().optional(),
+      dailyApplicationLimitOverrideMin: z.number().int().min(1).max(500).nullable().optional(),
+      dailyApplicationLimitOverrideMax: z.number().int().min(1).max(500).nullable().optional(),
+      interJobDelayMinSec: z.number().int().min(0).max(600).nullable().optional(),
+      interJobDelayMaxSec: z.number().int().min(0).max(600).nullable().optional(),
+      stepDelayMinMs: z.number().int().min(0).max(10000).nullable().optional(),
+      stepDelayMaxMs: z.number().int().min(0).max(10000).nullable().optional(),
+      longPauseFrequencyMinJobs: z.number().int().min(1).max(50).nullable().optional(),
+      longPauseFrequencyMaxJobs: z.number().int().min(1).max(50).nullable().optional(),
+      longPauseMinSec: z.number().int().min(0).max(1800).nullable().optional(),
+      longPauseMaxSec: z.number().int().min(0).max(1800).nullable().optional()
     })
     .optional(),
   discovery: z
     .object({
       keywords: stringListField.optional(),
       locations: stringListField.optional(),
+      employmentTypes: stringListField.optional(),
+      experienceLevels: stringListField.optional(),
+      skipKeywords: stringListField.optional(),
       remoteOnly: z.boolean().optional(),
       easyApplyOnly: z.boolean().optional()
     })
@@ -56,6 +71,8 @@ export const settingsUpdateSchema = z.object({
     .object({
       keywordWeight: z.number().int().min(0).max(100).optional(),
       locationWeight: z.number().int().min(0).max(100).optional(),
+      experienceWeight: z.number().int().min(0).max(100).optional(),
+      employmentTypeWeight: z.number().int().min(0).max(100).optional(),
       workplaceWeight: z.number().int().min(0).max(100).optional(),
       easyApplyWeight: z.number().int().min(0).max(100).optional(),
       recencyWeight: z.number().int().min(0).max(100).optional()

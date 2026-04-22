@@ -66,6 +66,17 @@ Development data is written to `backend/data/dev-db.json`.
 - `GET /settings`
 - `PUT /settings`
 
+`autoApply` settings now carry the backend-owned automation policy for:
+
+- Plan-derived daily application ranges
+- Per-user daily range overrides
+- Persisted current-day target selection
+- Inter-job delay ranges
+- Smaller step-delay ranges
+- Occasional longer-pause frequency and duration ranges
+
+This keeps plan and timing behavior configurable from the backend without hardcoding any subscription logic in the extension.
+
 ### Jobs / Discovery
 
 - `POST /jobs/discovered`
@@ -80,6 +91,17 @@ Development data is written to `backend/data/dev-db.json`.
 - `PATCH /queue/:id`
 - `POST /queue/prioritize`
 - `POST /queue/sync-application`
+
+### Automation Session
+
+- `GET /automation/session`
+- `GET /automation/report`
+- `POST /automation/session/start`
+- `POST /automation/session/resume`
+- `POST /automation/session/pause`
+- `POST /automation/session/stop`
+- `POST /automation/session/heartbeat`
+- `POST /automation/session/claim-next`
 
 Legacy `/api/...` aliases are still mounted for extension compatibility while the root routes are the preferred contract.
 
@@ -149,26 +171,38 @@ Repeated scans do not create a new queue item. Existing job metadata and queue t
 
 ## Priority Rules
 
-Priority scoring is deterministic and non-AI in Milestone 1:
+Priority scoring is currently rule-based and backend-owned:
 
-- Easy Apply adds weight
-- Newer discoveries add weight
+- Easy Apply eligibility is boosted and still required for the automation runner
 - Title/content keyword matches add weight
 - Preferred location matches add weight
-- Workplace preference compatibility adds weight
+- Experience fit adds weight based on the saved profile and detected job seniority
+- Employment type and workplace preference compatibility add weight
+- Newer discoveries add weight
 - Disabled platforms and blocked companies are filtered out
-- Already terminal items (`applied`, `failed`) are preserved and not re-promoted
+- Already terminal items (`applied`, `failed`, `skipped`, `interview`) are preserved and not re-promoted
 
 `POST /queue/refresh` promotes eligible `new` jobs into `queued` for that user while preserving already queued/processed items and duplicate protections.
 
-`POST /queue/prioritize` recomputes scores without introducing AI scoring or scheduler logic.
+`POST /queue/prioritize` recomputes those backend-owned scores without moving plan logic into the extension.
+
+## Automation Reporting
+
+`GET /automation/report` returns the dashboard-oriented automation view:
+
+- current backend session state
+- recent automation sessions with start/end time, processed/success/fail/skipped counts, and stop reason
+- progress toward the resolved daily limit
+- top failed and skipped reasons derived from queue outcomes
 
 ## Future Compatibility
 
 This structure is intended to absorb later milestones without major rewrites:
 
+- Backend-owned automation sessions can drive extension execution without moving queue ownership out of the API.
+- Backend session reporting can feed the extension dashboard or a later standalone backend dashboard without reshaping session storage.
 - Apply Blast executor can consume queue items directly
 - Scheduler can operate against persisted queue state and settings
 - Multi-platform adapters can plug into the discovery layer beside LinkedIn
 - Analytics can expand from queue/application history
-- Subscription logic can extend `subscriptionFlags` and middleware without reshaping queue/discovery contracts
+- Subscription or billing services can populate `subscriptionFlags.plan` plus per-user `autoApply` range fields without reshaping queue/discovery contracts
